@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Pentacode Encoder/Decoder</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #e3f2fd, #f3e5f5);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            min-height: 100vh;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            background: #ffffff;
+            padding: 24px 28px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            max-width: 900px;
+            width: 95%;
+        }
+
+        h1 {
+            margin-top: 0;
+            text-align: center;
+            color: #37474f;
+            font-size: 24px;
+        }
+
+        p.description {
+            text-align: center;
+            color: #607d8b;
+            margin-bottom: 20px;
+        }
+
+        .grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .panel {
+            flex: 1 1 300px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-title {
+            font-weight: bold;
+            margin-bottom: 6px;
+            color: #455a64;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 140px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #cfd8dc;
+            font-size: 14px;
+            resize: vertical;
+            box-sizing: border-box;
+            outline: none;
+            background-color: #fafafa;
+        }
+
+        textarea:focus {
+            border-color: #42a5f5;
+            background-color: #ffffff;
+        }
+
+        /* Leichte farbliche Unterscheidung der Panels */
+        #textInput {
+            background-color: #e3f2fd;
+        }
+
+        #codeInput {
+            background-color: #e8f5e9;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #78909c;
+            margin-top: 4px;
+        }
+
+        @media (max-width: 700px) {
+            .container {
+                padding: 16px 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Pentacode Encoder / Decoder</h1>
+    <p class="description">
+        Gib links Klartext ein oder rechts Pentacode (5‑Bit‑Codes), die Felder werden automatisch synchronisiert.
+    </p>
+
+    <div class="grid">
+        <div class="panel">
+            <div class="panel-title">Klartext (A–Z, Leerzeichen, , - . ? @)</div>
+            <textarea id="textInput" placeholder="Hier Text eingeben..."></textarea>
+            <div class="hint">Alle Buchstaben werden automatisch in GROSSBUCHSTABEN umgewandelt.</div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title">Pentacode (5‑Bit‑Codes, durch Leerzeichen getrennt)</div>
+            <textarea id="codeInput" placeholder="Hier Pentacode eingeben, z.B. 00001 00010 ..."></textarea>
+            <div class="hint">Jeder Code besteht aus 5 Bits (0 oder 1), getrennt durch Leerzeichen.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Pentacode Mapping
+    const charToCode = {
+        ' ': '00000', 'A': '00001', 'B': '00010', 'C': '00011', 'D': '00100',
+        'E': '00101', 'F': '00110', 'G': '00111', 'H': '01000', 'I': '01001',
+        'J': '01010', 'K': '01011', 'L': '01100', 'M': '01101', 'N': '01110',
+        'O': '01111', 'P': '10000', 'Q': '10001', 'R': '10010', 'S': '10011',
+        'T': '10100', 'U': '10101', 'V': '10110', 'W': '10111', 'X': '11000',
+        'Y': '11001', 'Z': '11010', ',': '11011', '-': '11100', '.': '11101',
+        '?': '11110', '@': '11111'
+    };
+
+    const codeToChar = {};
+    for (const ch in charToCode) {
+        codeToChar[charToCode[ch]] = ch;
+    }
+
+    const textInput = document.getElementById('textInput');
+    const codeInput = document.getElementById('codeInput');
+
+    // Flag, um endlose Schleifen zu vermeiden (beim gegenseitigen Aktualisieren)
+    let isUpdating = false;
+
+    function encodeText(text) {
+        const upper = text.toUpperCase();
+        const codes = [];
+        for (const ch of upper) {
+            if (charToCode.hasOwnProperty(ch)) {
+                codes.push(charToCode[ch]);
+            } else {
+                // Unbekannte Zeichen markieren
+                codes.push('?????');
+            }
+        }
+        return codes.join(' ');
+    }
+
+    function decodeCode(codeText) {
+        const parts = codeText.trim().split(/\s+/).filter(p => p.length > 0);
+        const chars = [];
+        for (const part of parts) {
+            if (codeToChar.hasOwnProperty(part)) {
+                chars.push(codeToChar[part]);
+            } else {
+                // Ungültige Codes markieren
+                chars.push('?');
+            }
+        }
+        return chars.join('');
+    }
+
+    textInput.addEventListener('input', () => {
+        if (isUpdating) return;
+        isUpdating = true;
+
+        // Automatisch in Großbuchstaben umwandeln
+        const upper = textInput.value.toUpperCase();
+        if (textInput.value !== upper) {
+            // Cursorposition merken
+            const start = textInput.selectionStart;
+            const end = textInput.selectionEnd;
+            textInput.value = upper;
+            // Cursor wiederherstellen
+            textInput.setSelectionRange(start, end);
+        }
+
+        const encoded = encodeText(textInput.value);
+        codeInput.value = encoded;
+
+        isUpdating = false;
+    });
+
+    codeInput.addEventListener('input', () => {
+        if (isUpdating) return;
+        isUpdating = true;
+
+        const decoded = decodeCode(codeInput.value);
+        textInput.value = decoded.toUpperCase(); // sicherheitshalber Großbuchstaben
+
+        isUpdating = false;
+    });
+</script>
+
+</body>
+</html>
